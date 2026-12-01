@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Oncare Cancer — Daily Lead Dashboard</title>
-  <script>window.__BUILD__ = '2026-11-16 v25 — fix: leads sheet now read up to col DZ so Patient Lost Reason (col CN) is used';</script>
+  <script>window.__BUILD__ = '2026-12-01 v26 — fix: new day reloads data from Sheets instead of wiping reports';</script>
   <script>/* PapaParse 5.4.1 inlined */
     /* @license
     Papa Parse
@@ -1906,7 +1906,17 @@
           const todayKey = dateKey(new Date());
           if (todayKey !== _lastDayKey) {
             _lastDayKey = todayKey;
-            if (state.raw || state.calls) clearDailyDumps(false);
+            // Live Google Sheets setup: pull fresh data instead of wiping it. Clearing here
+            // used to fire right after a refresh when a laptop woke from sleep on a new day,
+            // leaving every report empty until the page was reloaded.
+            const leadsUrlEl = document.getElementById('gs-leads-url');
+            const leadsTabEl = document.getElementById('gs-leads-tab');
+            const liveLeads = leadsUrlEl && leadsTabEl && leadsUrlEl.value.trim() && leadsTabEl.value.trim();
+            if (liveLeads) {
+              try { refreshFromSheets(); } catch (e) { console.warn('midnight refreshFromSheets:', e && e.message); }
+            } else if (state.raw || state.calls) {
+              clearDailyDumps(false);   // manual file uploads are still cleared daily
+            }
           }
         }, 60 * 1000);
       }
@@ -4133,7 +4143,12 @@
       }
 
       function renderSourceWise() {
-        if (!state.raw) return;
+        if (!state.raw) {
+          const msg = '<div class="small-muted" style="padding:12px 0">No lead data loaded — click <b>🔄 Refresh from Google Sheets</b> on the Upload &amp; Settings tab.</div>';
+          ['#source-delhi', '#source-blr'].forEach(sel => { const el = $(sel); if (el) el.innerHTML = msg; });
+          ['#src-note-delhi', '#src-note-ads'].forEach(sel => { const el = $(sel); if (el) el.style.display = 'none'; });
+          return;
+        }
         // Visible ads-source indicator (separate element from the LMTD warning)
         const adsNote = $('#src-note-ads');
         if (state.ads && state.ads.length) {
