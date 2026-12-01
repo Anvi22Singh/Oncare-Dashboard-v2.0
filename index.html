@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Oncare Cancer — Daily Lead Dashboard</title>
-  <script>window.__BUILD__ = '2026-12-01 v27 — added BLR sources GMB Kamala Nagar & GMB Kalyan Nagar; GMB West Delhi -> GMB Total';</script>
+  <script>window.__BUILD__ = '2026-12-01 v28 — Sheets refresh retries on rate limit (429); one failed sheet no longer blanks the dashboard';</script>
   <script>/* PapaParse 5.4.1 inlined */
     /* @license
     Papa Parse
@@ -2882,7 +2882,17 @@
       async function fetchSheetRows(sheetId, tabName, apiKey, range = 'A1:Z50000') {
         const r = buildSheetRange(tabName, range);
         const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(r)}?key=${encodeURIComponent(apiKey)}`;
-        const resp = await fetch(url);
+        // Google allows a limited number of reads per minute for the shared key. On a
+        // 429 (or a transient 503) wait and try again instead of failing the refresh.
+        const RETRY_WAITS_S = [15, 30, 45];
+        let resp;
+        for (let attempt = 0; ; attempt++) {
+          resp = await fetch(url);
+          if ((resp.status !== 429 && resp.status !== 503) || attempt >= RETRY_WAITS_S.length) break;
+          const wait = RETRY_WAITS_S[attempt];
+          setGsStatus(`⏳ Google rate limit reached — retrying "${tabName}" in ${wait}s (attempt ${attempt + 2} of ${RETRY_WAITS_S.length + 1})…`, 'busy');
+          await new Promise(res => setTimeout(res, wait * 1000));
+        }
         if (!resp.ok) {
           let msg = `HTTP ${resp.status}`;
           try {
@@ -3007,9 +3017,19 @@
             .catch(e => { throw new Error('Calls: ' + e.message); })
         );
         try {
-          const results = await Promise.all(tasks);
+          // allSettled: one sheet failing (e.g. rate limit) must not blank the whole
+          // dashboard. Sheets that loaded are shown; a failed one keeps its last copy.
+          const settled = await Promise.allSettled(tasks);
+          const results = settled.filter(x => x.status === 'fulfilled').map(x => x.value);
+          const failures = settled.filter(x => x.status === 'rejected').map(x => (x.reason && x.reason.message) || String(x.reason));
           const summary = results.map(([k, n]) => `${k}: <b>${n}</b> rows`).join(' &nbsp;·&nbsp; ');
-          setGsStatus(`✅ Refreshed at ${new Date().toLocaleTimeString()} — ${summary}`, 'good');
+          if (!failures.length) {
+            setGsStatus(`✅ Refreshed at ${new Date().toLocaleTimeString()} — ${summary}`, 'good');
+          } else {
+            setGsStatus(`⚠️ Refreshed at ${new Date().toLocaleTimeString()} — ${summary || 'nothing loaded'}` +
+              `<br>❌ Not loaded (showing last saved copy, if any): ${failures.join(' &nbsp;·&nbsp; ')}` +
+              `<br><span style="font-size:11px">Wait a minute and click 🔄 Refresh again. Common causes: quota exceeded (HTTP 429), sheet not shared as "Anyone with link", or tab name typo.</span>`, 'bad');
+          }
           updateStatus();
           renderSocial();
           if (leadsLoaded) {
