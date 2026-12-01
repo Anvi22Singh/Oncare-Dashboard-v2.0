@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Oncare Cancer — Daily Lead Dashboard</title>
-  <script>window.__BUILD__ = '2026-12-01 v26 — fix: new day reloads data from Sheets instead of wiping reports';</script>
+  <script>window.__BUILD__ = '2026-12-01 v27 — added BLR sources GMB Kamala Nagar & GMB Kalyan Nagar; GMB West Delhi -> GMB Total';</script>
   <script>/* PapaParse 5.4.1 inlined */
     /* @license
     Papa Parse
@@ -1366,6 +1366,7 @@
         "GMB Gurgaon": "GMB Total",
         "Ghaziabad GMB": "GMB Total",
         "West Delhi- GMB": "GMB Total",
+        "GMB West Delhi": "GMB Total",
         "GMB Noida": "GMB Total",
         "GMB": "GMB Total",
         "Justdial": "Justdial",
@@ -1399,6 +1400,10 @@
         "Website Blr": "Website Blr",
         "GMB Trinity": "GMB Trinity",
         "GMB Whitefield": "GMB Whitefield",
+        "GMB Kamala Nagar": "GMB Kamala Nagar",
+        "GMB Kamalanagar": "GMB Kamala Nagar",      // OPD tracker spelling
+        "GMB Kalyan Nagar": "GMB Kalyan Nagar",
+        "GMB Kalyanagar": "GMB Kalyan Nagar",
         "Google Inbound - Blr": "Google Inbound - Blr",
         "SEO Blr": "SEO Blr"
       };
@@ -1500,7 +1505,7 @@
       const BLR_SOURCES = new Set([
         "Website Blr", "Google Inbound - Blr", "Inbound SEO Blr",
         "SEO Blr", "Offline Flex/Hoardings - Blr", "Social Media - BLR", "Brand Video Blr", "Whatsapp Paid - BLR",
-        "GMB Trinity", "Referral - BLR", "GMB Whitefield"
+        "GMB Trinity", "Referral - BLR", "GMB Whitefield", "GMB Kamala Nagar", "GMB Kalyan Nagar"
       ]);
 
       // Source row order + Paid/Free classification per your screenshots
@@ -1550,7 +1555,9 @@
         { name: "SEO Blr", type: "Free" },
         { name: "Offline Flex/Hoardings - Blr", type: "Free" },
         { name: "Referral - BLR", type: "Free" },
-        { name: "GMB Whitefield", type: "Free" }
+        { name: "GMB Whitefield", type: "Free" },
+        { name: "GMB Kamala Nagar", type: "Free" },
+        { name: "GMB Kalyan Nagar", type: "Free" }
       ];
 
       // 18% GST applied to spend inputs to derive Total Spend (incl GST)
@@ -1659,6 +1666,8 @@
         "Brand Video Blr": "Digital Paid",
         "GMB Trinity": "Digital Free",
         "GMB Whitefield": "Digital Free",
+        "GMB Kamala Nagar": "Digital Free",
+        "GMB Kalyan Nagar": "Digital Free",
         "Inbound SEO Blr": "Digital Free",
         "SEO Blr": "Digital Free",
         "Offline Flex/Hoardings - Blr": "Offline Sources",
