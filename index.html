@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Oncare Cancer — Daily Lead Dashboard</title>
-  <script>window.__BUILD__ = '2026-12-01 v28 — Sheets refresh retries on rate limit (429); one failed sheet no longer blanks the dashboard';</script>
+  <script>window.__BUILD__ = '2026-12-17 v29 — Owner-wise report shows only the sales team';</script>
   <script>/* PapaParse 5.4.1 inlined */
     /* @license
     Papa Parse
@@ -2604,20 +2604,31 @@
         };
       }
 
-      // BD staff roster tweaks:
-      //   EXCLUDED_STAFF  = departed people — hidden from all reports.
-      //   ROSTER_DELHI / ROSTER_BLR = new joiners — always shown (even with 0 data).
+      // Acefone Calls agent tables:
+      //   EXCLUDED_STAFF  = departed people — hidden from the call-agent tables.
+      //   ROSTER_DELHI / ROSTER_BLR = new joiners — always shown there (even with 0 calls).
       const EXCLUDED_STAFF = new Set(['Abhishek Kumar']);
       const ROSTER_DELHI = ['Deepak Meena'];
       const ROSTER_BLR = ['Mamatha MS'];
+
+      // Sales team shown in the Owner-wise report (per Anvi). Only these people appear;
+      // leads/OPDs/IPDs owned by anyone else (admins, marketing, departed staff) are left out.
+      // Edit this list when someone joins or leaves the sales team.
+      const SALES_TEAM = [
+        'Abhay Singh', 'Abhishek Gowda', 'Anuj Kumar', 'Aryan Singh', 'Gopi Gupta',
+        'Preeti Chaudhary', 'Rajath K', 'Rajesh K', 'Rupinder Singh', 'Sanya Goel',
+        'Shreja R', 'Uttam Sutradhar'
+      ];
+      // Case/space/dot-insensitive lookup so "rajesh k" or "Rajesh K." still match.
+      const salesKey = n => String(n || '').toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
+      const SALES_TEAM_BY_KEY = new Map(SALES_TEAM.map(n => [salesKey(n), n]));
 
       function buildOwnerStageGrid(leadRows, opdRows, ipdRows) {
         // Returns Map<owner, {col->count}>
         const grid = new Map();
         const ensure = name => {
-          const k = (name || '').trim();
-          if (!k) return null;
-          if (EXCLUDED_STAFF.has(k)) return null;   // departed staff — omit from report
+          const k = SALES_TEAM_BY_KEY.get(salesKey(name));   // canonical sales-team name
+          if (!k) return null;                                // not in the sales team — omit
           if (!grid.has(k)) {
             const m = {};
             OWNER_DISP_COLS.forEach(c => m[c] = 0);
@@ -2625,8 +2636,8 @@
           }
           return grid.get(k);
         };
-        // Seed new joiners so they always appear (this report isn't city-split → include both).
-        [...ROSTER_DELHI, ...ROSTER_BLR].forEach(n => ensure(n));
+        // Seed the whole sales team so everyone appears, even with 0 in the selected range.
+        SALES_TEAM.forEach(n => ensure(n));
         // Lead-stage columns (from LeadSquared dump, by Owner)
         leadRows.forEach(r => {
           const owner = ensure(r['Owner']);
